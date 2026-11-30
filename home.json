@@ -141,5 +141,13 @@
       }
     }
   ],
-  "posterEdition": 2
+  "posterEdition": 2,
+  "promo": {
+    "enabled": true,
+    "delay": 30,
+    "days": 7,
+    "photoId": "",
+    "destination": "inquiry",
+    "copy": {}
+  }
 }

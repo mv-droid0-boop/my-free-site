@@ -21,6 +21,32 @@ function defaultHome(albums){
  if(family)slides.push({...{"id": "hero-together", "label": "确信自己被爱着", "eyebrow": "VICTOR HUGO / LES MISÉRABLES", "title": "确信自己，\n被爱着。", "intro": "人生最大的幸福，\n是确信自己被爱着；\n因为自己而被爱，尽管如此仍被爱着。", "caption": "雨果《悲惨世界》· 节选自译", "linkText": "翻开这组影像", "x": 50, "y": 50},photoId:family.cardCover||family.cover,albumId:family.id});
  return {autoplay:true,interval:5,slides};
 }
+const promoCopy={
+ en:{title:'Let’s plan your photo session.',body:'From portraits to celebrations, tell me what you’d like to capture.',button:'Explore photography',inquire:'Ask about a session',dismiss:'Maybe later'},
+ es:{title:'Planeemos tu sesión de fotos.',body:'De retratos a celebraciones, cuéntame qué te gustaría capturar.',button:'Ver fotografías',inquire:'Consultar sobre una sesión',dismiss:'Quizás más tarde'},
+ zh:{title:'来计划你的拍摄。',body:'从个人写真到纪念日，聊聊你想用照片留下的时刻。',button:'浏览摄影作品',inquire:'咨询拍摄',dismiss:'稍后再看'},
+ ko:{title:'함께 촬영을 계획해요.',body:'인물 사진부터 기념일까지, 사진으로 남기고 싶은 순간을 알려주세요.',button:'사진 작품 보기',inquire:'촬영 문의하기',dismiss:'나중에 보기'},
+ ja:{title:'撮影のプランを相談しませんか。',body:'ポートレートから記念日まで、写真に残したいひとときをお聞かせください。',button:'写真作品を見る',inquire:'撮影について相談する',dismiss:'またあとで'}
+};
+function normalizePromo(input,albums){
+ const raw=input||{};
+ const copy={};
+ for(const locale of Object.keys(promoCopy)){
+  const fields=raw.copy?.[locale];
+  if(!fields)continue;
+  copy[locale]={title:text(fields.title,100).trim(),body:text(fields.body,440).trim(),button:text(fields.button,60).trim()};
+ }
+ const destination=raw.destination==='inquiry'||albums.some(a=>a.id===raw.destination)?raw.destination:'works';
+ return {enabled:raw.enabled===true,delay:clamp(raw.delay??30,5,300,30),days:clamp(raw.days??7,1,90,7),photoId:validId(raw.photoId)?raw.photoId:'',destination,copy};
+}
+function promotionText(promo,locale){
+ const fallback=promoCopy[locale]||promoCopy.en,custom=promo.copy[locale];
+ return {
+  title:custom?.title||fallback.title,body:custom?.body||fallback.body,
+  button:custom?.button||(promo.destination==='inquiry'?fallback.inquire:fallback.button),dismiss:fallback.dismiss
+ };
+}
+function promotionPhoto(home,albums){return home.promo?.photoId||albums.find(a=>a.id==='natural')?.cover||home.slides[0].photoId}
 function normalizeHome(input,albums){
  if(!input||!Array.isArray(input.slides)||!input.slides.length)return defaultHome(albums);
  const known=new Set(albums.map(a=>a.id)),ids=new Set();
@@ -37,8 +63,9 @@ function normalizeHome(input,albums){
  });
  const home={autoplay:input.autoplay!==false,interval:clamp(input.interval,3,60,5),slides};
  if(input.posterEdition===2)home.posterEdition=2;
+ if(input.promo)home.promo=normalizePromo(input.promo,albums);
  return home;
 }
-function photoIds(albums,home){return [...new Set([...albums.flatMap(a=>[...a.photos,a.cover,a.cardCover]),...(home?.slides||[]).map(s=>s.photoId)].filter(Boolean))]}
-window.PhotoSite={validId,defaultHome,normalizeHome,photoIds,posterView};
+function photoIds(albums,home){return [...new Set([...albums.flatMap(a=>[...a.photos,a.cover,a.cardCover]),...(home?.slides||[]).map(s=>s.photoId),home?.promo?.photoId].filter(Boolean))]}
+window.PhotoSite={validId,defaultHome,normalizeHome,photoIds,posterView,normalizePromo,promotionText,promotionPhoto};
 })();

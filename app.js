@@ -249,6 +249,71 @@ function route(){
  else if(hash==='#contact'||hash==='#works'){if(!document.querySelector('.hero'))home();requestAnimationFrame(()=>document.querySelector(hash)?.scrollIntoView({behavior:prefersStill?'instant':'smooth'}))}
  else{home();window.scrollTo({top:0,behavior:'instant'})}
 }
+
+const promoDialog=$('promo-dialog');
+const promoStorageKey='light-stories-promo-seen';
+let promoTimer, promoShown=false, promoEligibleSince=null, promoInteraction=0;
+
+function showPromotion(){
+ const promo=homeSettings.promo;
+ const copy=PhotoSite.promotionText(promo,I18n.locale);
+ const photo=$('promo-image');
+ photo.src=imagePath(PhotoSite.promotionPhoto(homeSettings,albums));
+ $('promo-title').textContent=copy.title;
+ $('promo-text').textContent=copy.body;
+ $('promo-action').textContent=copy.button;
+ $('promo-dismiss').textContent=copy.dismiss;
+ $('promo-close').setAttribute('aria-label',t('close'));
+ promoDialog.showModal();
+ document.body.classList.add('modal-open');
+}
+
+function checkPromotion(){
+ const promo=homeSettings.promo;
+ if(!promo?.enabled||document.hidden){promoEligibleSince=null;return}
+ if(promoShown)return;
+ const now=Date.now();
+ try{
+  const lastSeen=Number(localStorage.getItem(promoStorageKey));
+  if(lastSeen&&now-lastSeen<promo.days*86400000)return;
+ }catch{return}
+ const hash=location.hash;
+ if(hash&&hash!=='#works'){promoEligibleSince=null;return}
+ promoEligibleSince??=now;
+ if(now-promoEligibleSince<promo.delay*1000||now-promoInteraction<1800)return;
+ if(document.querySelector('dialog[open], input:focus, textarea:focus, select:focus, a:focus-visible, button:focus-visible'))return;
+ try{localStorage.setItem(promoStorageKey,String(now))}catch{return}
+ promoShown=true;
+ clearInterval(promoTimer);
+ showPromotion();
+}
+
+if(promoDialog){
+ const closePromotion=()=>promoDialog.close();
+ $('promo-close').onclick=closePromotion;
+ $('promo-dismiss').onclick=closePromotion;
+ promoDialog.addEventListener('click',event=>{if(event.target===promoDialog)closePromotion()});
+ promoDialog.addEventListener('close',()=>{
+  if(!document.querySelector('dialog[open]'))document.body.classList.remove('modal-open');
+ });
+ $('promo-action').onclick=()=>{
+  const destination=homeSettings.promo.destination;
+  closePromotion();
+  if(destination==='inquiry')showContact('');
+  else if(destination==='works'){
+   if(location.hash==='#works')route();else location.hash='works';
+  }else location.hash='album/'+destination;
+ };
+ if(window.top===window.self){
+  const recordInteraction=()=>{promoInteraction=Date.now()};
+  for(const event of ['scroll','pointerdown','pointerup','keydown'])window.addEventListener(event,recordInteraction,{passive:true});
+  window.addEventListener('hashchange',()=>{promoEligibleSince=null;recordInteraction()});
+  document.addEventListener('visibilitychange',()=>{promoEligibleSince=null});
+  document.addEventListener('close',recordInteraction,true);
+  promoTimer=setInterval(checkPromotion,500);
+ }
+}
+
 function updateHero(){
  heroTick=false;
  const active=document.querySelector('.hero-slide.is-active');
